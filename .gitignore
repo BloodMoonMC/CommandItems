@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+build/
+
+# Java
+*.class
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Operating system
+.DS_Store
+Thumbs.db

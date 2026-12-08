@@ -1,0 +1,123 @@
+package dev.commanditems;
+
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+
+final class CommandItemListener implements Listener {
+
+    private static final String USE_PERMISSION = "command.item.use";
+    private static final String CONSOLE_PERMISSION = "command.item.use.console";
+
+    private final JavaPlugin plugin;
+    private final CommandItemStorage storage;
+
+    CommandItemListener(JavaPlugin plugin, CommandItemStorage storage) {
+        this.plugin = plugin;
+        this.storage = storage;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND
+                || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+            return;
+        }
+
+        ItemStack usedItem = event.getItem();
+        if (usedItem == null || usedItem.getType().isAir() || !storage.isMarked(usedItem)) {
+            return;
+        }
+
+        // Command items take precedence over normal item/block use to prevent unintended vanilla actions.
+        event.setCancelled(true);
+        event.setUseInteractedBlock(Event.Result.DENY);
+        event.setUseItemInHand(Event.Result.DENY);
+
+        var player = event.getPlayer();
+        if (!player.hasPermission(USE_PERMISSION)) {
+            player.sendMessage("You do not have permission to use command items.");
+            return;
+        }
+
+        var dataOptional = storage.read(usedItem);
+        if (dataOptional.isEmpty()) {
+            player.sendMessage("This command item has invalid or unsupported data.");
+            return;
+        }
+
+        CommandItemStorage.CommandItemData data = dataOptional.get();
+        boolean canRunConsoleCommands = player.hasPermission(CONSOLE_PERMISSION);
+        boolean deniedConsoleCommand = false;
+
+        if (data.consumeOne()) {
+            consumeOneFromMainHand(player);
+        }
+
+        for (CommandItemStorage.StoredCommand stored : data.commands()) {
+            if (stored.asConsole() && !canRunConsoleCommands) {
+                deniedConsoleCommand = true;
+                continue;
+            }
+
+            String command = expandPlaceholders(stored.command(), player);
+            try {
+                boolean handled = Bukkit.dispatchCommand(
+                        stored.asConsole() ? Bukkit.getConsoleSender() : player,
+                        command);
+                if (!handled) {
+                    plugin.getLogger().warning("No command handled from a command item: /" + command);
+                }
+            } catch (RuntimeException exception) {
+                // A failing command must not prevent later commands in the stored sequence from running.
+                plugin.getLogger().log(Level.WARNING,
+                        "Command-item command failed; continuing the sequence: /" + command,
+                        exception);
+            }
+        }
+
+        if (deniedConsoleCommand) {
+            player.sendMessage("One or more console commands were skipped because you lack permission.");
+        }
+    }
+
+    private void consumeOneFromMainHand(org.bukkit.entity.Player player) {
+        ItemStack held = player.getInventory().getItemInMainHand();
+        if (held.getType().isAir()) {
+            return;
+        }
+
+        int remainingAmount = held.getAmount() - 1;
+        if (remainingAmount <= 0) {
+            player.getInventory().setItemInMainHand(null);
+        } else {
+            ItemStack remaining = held.clone();
+            remaining.setAmount(remainingAmount);
+            player.getInventory().setItemInMainHand(remaining);
+        }
+    }
+
+    private String expandPlaceholders(String command, org.bukkit.entity.Player player) {
+        var location = player.getLocation();
+        return command
+                .replace("%player%", player.getName())
+                .replace("%uuid%", player.getUniqueId().toString())
+                .replace("%world%", player.getWorld().getName())
+                .replace("%x%", Integer.toString(location.getBlockX()))
+                .replace("%y%", Integer.toString(location.getBlockY()))
+                .replace("%z%", Integer.toString(location.getBlockZ()))
+                .replace("%location%", location.getBlockX() + " " + location.getBlockY() + " " + location.getBlockZ())
+                .replace("%health%", Long.toString(Math.round(player.getHealth())))
+                .replace("%food%", Integer.toString(player.getFoodLevel()))
+                .replace("%gamemode%", player.getGameMode().name().toLowerCase(java.util.Locale.ROOT))
+                .replace("%exp%", Integer.toString(player.getTotalExperience()));
+    }
+}

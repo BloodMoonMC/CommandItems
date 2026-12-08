@@ -1,0 +1,38 @@
+name: CommandItems
+version: '1.0.0'
+main: dev.commanditems.CommandItemsPlugin
+api-version: '26.3'
+description: Create items that run ordered player or console commands when used.
+
+commands:
+  createitem:
+    description: Create an item that runs a command when used.
+    usage: /createitem <item> <command...>
+    permission: command.item.create
+  applycommand:
+    description: Append a command to the command item in your main hand.
+    usage: /applycommand [c:]<command...>
+    permission: command.item.create
+  info:
+    description: Show the commands and settings on the item in your main hand.
+    usage: /info
+    permission: command.item.create
+  clearcommands:
+    description: Remove command-item data from the item in your main hand.
+    usage: /clearcommands
+    permission: command.item.create
+  consumeitem:
+    description: Configure whether the held command item consumes one item per use.
+    usage: /consumeitem <on|off>
+    permission: command.item.create
+
+permissions:
+  command.item.create:
+    description: Create and edit command items.
+    default: op
+  command.item.use:
+    description: Use command items.
+    default: true
+  command.item.use.console:
+    description: Allow command items to run individual commands as console.
+    default: op
