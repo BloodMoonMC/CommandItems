@@ -18,13 +18,10 @@ All editing commands require `command.item.create` and operate on your main-hand
 
 | Command | Behavior |
 | --- | --- |
-| `/commanditems createhand <command...>` | Turns the item already in your main hand into a command item without changing its type or amount. Supports the `c:` console prefix. If the held stack has more than one item, the whole stack receives the command-item data. |
-| `/createitem <material> <command...>` | Gives you one command item with its first player-executed command. |
-| `/applycommand <command...>` | Appends a player-executed command to the held command item. |
-| `/applycommand c:<command...>` | Appends a command that runs as console. The `c:` prefix applies only to this command. |
-| `/info` | Lists the held item's command sequence and consume setting. |
-| `/consumeitem on\|off` | Enables or disables consuming exactly one item for each use. Off by default. |
-| `/clearcommands` | Removes this plugin's command-item metadata from the held item. |
+| `/commanditems add <command...>` | Turns the item in your main hand into a command item and adds the command. On an existing command item, appends the command to its sequence. Supports the `c:` prefix to run that command as console. |
+| `/commanditems clear` | Removes all command-item data from the held item. |
+| `/commanditems setconsumable <true|false>` | Enables or disables consuming exactly one item per use. Off by default. |
+| `/commanditems stats` | Shows whether the held item is consumable and lists its commands and execution modes. |
 
 Commands execute in insertion order. If one fails or a console command is skipped for lack of permission, subsequent commands are still considered. Recognized command items trigger on main-hand right-click only and suppress the held item's normal right-click action.
 
