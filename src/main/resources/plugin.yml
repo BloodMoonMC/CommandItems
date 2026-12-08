@@ -5,6 +5,10 @@ api-version: '26.3'
 description: Create items that run ordered player or console commands when used.
 
 commands:
+  commanditems:
+    description: CommandItems management commands.
+    usage: /commanditems createhand <command...>
+    permission: command.item.create
   createitem:
     description: Create an item that runs a command when used.
     usage: /createitem <item> <command...>

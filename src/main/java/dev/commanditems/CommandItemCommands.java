@@ -39,6 +39,7 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         }
 
         return switch (name) {
+            case "commanditems" -> commandItems(sender, args);
             case "createitem" -> createItem(sender, args);
             case "applycommand" -> applyCommand(sender, args);
             case "info" -> showInfo(sender, args);
@@ -46,6 +47,45 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             case "consumeitem" -> setConsume(sender, args);
             default -> false;
         };
+    }
+
+    private boolean commandItems(CommandSender sender, String[] args) {
+        if (args.length == 0 || !args[0].equalsIgnoreCase("createhand")) {
+            sender.sendMessage(PREFIX + "Usage: /commanditems createhand <command...>");
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(PREFIX + "Only a player can configure the item in their main hand.");
+            return true;
+        }
+        if (args.length < 2) {
+            player.sendMessage(PREFIX + "Usage: /commanditems createhand <command...>");
+            return true;
+        }
+
+        ItemStack item = player.getInventory().getItemInMainHand();
+        if (item.getType().isAir()) {
+            player.sendMessage(PREFIX + "Hold the item you want to configure in your main hand.");
+            return true;
+        }
+        if (storage.isMarked(item)) {
+            player.sendMessage(PREFIX + "That item is already a command item. Use /applycommand to append a command.");
+            return true;
+        }
+
+        CommandItemStorage.StoredCommand firstCommand = parseCommand(String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+        if (firstCommand == null) {
+            player.sendMessage(PREFIX + "The command is empty or exceeds "
+                    + CommandItemStorage.MAX_COMMAND_LENGTH + " characters.");
+            return true;
+        }
+        if (rejectBlacklisted(player, firstCommand)) {
+            return true;
+        }
+
+        player.getInventory().setItemInMainHand(storage.create(item, firstCommand));
+        player.sendMessage(PREFIX + "Configured the item in your main hand as a command item.");
+        return true;
     }
 
     private boolean createItem(CommandSender sender, String[] args) {
@@ -212,6 +252,10 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission(PERMISSION)) {
             return List.of();
+        }
+
+        if (command.getName().equalsIgnoreCase("commanditems") && args.length == 1) {
+            return "createhand".startsWith(args[0].toLowerCase(Locale.ROOT)) ? List.of("createhand") : List.of();
         }
 
         if (command.getName().equalsIgnoreCase("createitem") && args.length == 1) {

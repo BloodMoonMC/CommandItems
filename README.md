@@ -18,6 +18,7 @@ All editing commands require `command.item.create` and operate on your main-hand
 
 | Command | Behavior |
 | --- | --- |
+| `/commanditems createhand <command...>` | Turns the item already in your main hand into a command item without changing its type or amount. Supports the `c:` console prefix. If the held stack has more than one item, the whole stack receives the command-item data. |
 | `/createitem <material> <command...>` | Gives you one command item with its first player-executed command. |
 | `/applycommand <command...>` | Appends a player-executed command to the held command item. |
 | `/applycommand c:<command...>` | Appends a command that runs as console. The `c:` prefix applies only to this command. |

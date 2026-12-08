@@ -16,7 +16,7 @@ public final class CommandItemsPlugin extends JavaPlugin {
         this.settings = CommandItemSettings.load(this);
 
         CommandItemCommands commands = new CommandItemCommands(this, storage, settings);
-        for (String name : List.of("createitem", "applycommand", "info", "clearcommands", "consumeitem")) {
+        for (String name : List.of("commanditems", "createitem", "applycommand", "info", "clearcommands", "consumeitem")) {
             PluginCommand command = Objects.requireNonNull(
                     getCommand(name), "Command '" + name + "' is missing from plugin.yml");
             command.setExecutor(commands);
