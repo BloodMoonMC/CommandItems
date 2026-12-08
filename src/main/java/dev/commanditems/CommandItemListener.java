@@ -27,10 +27,19 @@ final class CommandItemListener implements Listener {
         this.settings = settings;
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    // Vanilla pre-cancels right-click-air interactions when it predicts no native item action.
+    // Do not ignore cancelled events here, or command items will never activate in the air.
+    @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND
                 || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+            return;
+        }
+        // Preserve other plugins' denied block interactions (e.g. protection regions), while
+        // still allowing vanilla's predicted-no-op RIGHT_CLICK_AIR event through.
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK
+                && (event.useInteractedBlock() == Event.Result.DENY
+                || event.useItemInHand() == Event.Result.DENY)) {
             return;
         }
 
@@ -40,7 +49,7 @@ final class CommandItemListener implements Listener {
         }
 
         // Command items take precedence over normal item/block use to prevent unintended vanilla actions.
-        event.setCancelled(true);
+        // Use the non-deprecated interaction result API. Deny native behavior for both targets.
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setUseItemInHand(Event.Result.DENY);
 
