@@ -1,0 +1,10 @@
+# Total attempts for each command, including the initial attempt (1-10).
+# Retries occur only when no command is found or the command executor throws.
+# Values above 10 are clamped to 10 to limit synchronous work on the server thread.
+max-attempts: 3
+
+# Command roots are matched case-insensitively. A leading slash and namespace
+# (for example, minecraft:op) are ignored when matching.
+blacklisted-commands:
+  - op
+  - lp

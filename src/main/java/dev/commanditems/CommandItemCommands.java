@@ -22,10 +22,12 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
 
     private final JavaPlugin plugin;
     private final CommandItemStorage storage;
+    private final CommandItemSettings settings;
 
-    CommandItemCommands(JavaPlugin plugin, CommandItemStorage storage) {
+    CommandItemCommands(JavaPlugin plugin, CommandItemStorage storage, CommandItemSettings settings) {
         this.plugin = plugin;
         this.storage = storage;
+        this.settings = settings;
     }
 
     @Override
@@ -68,6 +70,9 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
                     + CommandItemStorage.MAX_COMMAND_LENGTH + " characters.");
             return true;
         }
+        if (rejectBlacklisted(player, firstCommand)) {
+            return true;
+        }
 
         ItemStack item = storage.create(new ItemStack(material), firstCommand);
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(item);
@@ -98,6 +103,9 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         if (addition == null) {
             player.sendMessage(PREFIX + "The command is empty or exceeds "
                     + CommandItemStorage.MAX_COMMAND_LENGTH + " characters.");
+            return true;
+        }
+        if (rejectBlacklisted(player, addition)) {
             return true;
         }
         if (!storage.append(item, addition)) {
@@ -185,6 +193,15 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             return null;
         }
         return new CommandItemStorage.StoredCommand(command, asConsole);
+    }
+
+    private boolean rejectBlacklisted(Player player, CommandItemStorage.StoredCommand command) {
+        if (!settings.isBlacklisted(command.command())) {
+            return false;
+        }
+        player.sendMessage(PREFIX + "The command '" + command.command().split("\\s+", 2)[0]
+                + "' is blacklisted in config.yml.");
+        return true;
     }
 
     private String joinTail(String[] args, int start) {

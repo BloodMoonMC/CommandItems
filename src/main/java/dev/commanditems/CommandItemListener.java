@@ -19,10 +19,12 @@ final class CommandItemListener implements Listener {
 
     private final JavaPlugin plugin;
     private final CommandItemStorage storage;
+    private final CommandItemSettings settings;
 
-    CommandItemListener(JavaPlugin plugin, CommandItemStorage storage) {
+    CommandItemListener(JavaPlugin plugin, CommandItemStorage storage, CommandItemSettings settings) {
         this.plugin = plugin;
         this.storage = storage;
+        this.settings = settings;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -57,6 +59,7 @@ final class CommandItemListener implements Listener {
         CommandItemStorage.CommandItemData data = dataOptional.get();
         boolean canRunConsoleCommands = player.hasPermission(CONSOLE_PERMISSION);
         boolean deniedConsoleCommand = false;
+        boolean deniedBlacklistedCommand = false;
 
         if (data.consumeOne()) {
             consumeOneFromMainHand(player);
@@ -69,21 +72,50 @@ final class CommandItemListener implements Listener {
             }
 
             String command = expandPlaceholders(stored.command(), player);
-            try {
-                boolean handled = Bukkit.dispatchCommand(
-                        stored.asConsole() ? Bukkit.getConsoleSender() : player,
-                        command);
-                if (!handled) {
-                    plugin.getLogger().warning("No command handled from a command item: /" + command);
+            // Check after expansion too, so placeholders cannot resolve to a blacklisted command root.
+            if (settings.isBlacklisted(command)) {
+                deniedBlacklistedCommand = true;
+                continue;
+            }
+
+            boolean handled = false;
+            RuntimeException lastFailure = null;
+            for (int attempt = 1; attempt <= settings.maxAttempts(); attempt++) {
+                try {
+                    handled = Bukkit.dispatchCommand(
+                            stored.asConsole() ? Bukkit.getConsoleSender() : player,
+                            command);
+                    lastFailure = null;
+                    if (handled) {
+                        break;
+                    }
+                } catch (RuntimeException exception) {
+                    lastFailure = exception;
                 }
-            } catch (RuntimeException exception) {
-                // A failing command must not prevent later commands in the stored sequence from running.
-                plugin.getLogger().log(Level.WARNING,
-                        "Command-item command failed; continuing the sequence: /" + command,
-                        exception);
+
+                if (attempt < settings.maxAttempts()) {
+                    plugin.getLogger().fine("Command-item command failed on attempt " + attempt
+                            + "; retrying: /" + command);
+                }
+            }
+
+            if (!handled) {
+                // Keep a failure in one command from preventing later commands in the sequence.
+                if (lastFailure != null) {
+                    plugin.getLogger().log(Level.WARNING,
+                            "Command-item command failed after " + settings.maxAttempts()
+                                    + " attempts; continuing the sequence: /" + command,
+                            lastFailure);
+                } else {
+                    plugin.getLogger().warning("No command handled after " + settings.maxAttempts()
+                            + " attempts from a command item: /" + command);
+                }
             }
         }
 
+        if (deniedBlacklistedCommand) {
+            player.sendMessage("One or more commands on this item are blacklisted and were skipped.");
+        }
         if (deniedConsoleCommand) {
             player.sendMessage("One or more console commands were skipped because you lack permission.");
         }

@@ -52,3 +52,19 @@ Placeholders are expanded for the player who used the item, including in command
 | `command.item.use.console` | Operators | Allow console commands from command items |
 
 Item-bound data travels with copies and transfers that preserve item metadata. A shop that strips or reconstructs custom item data may need to be configured to preserve it.
+
+## Configuration
+
+The plugin creates `/plugins/CommandItems/config.yml` on first startup:
+
+```yaml
+# Total attempts per command, including the first attempt.
+# Values must be between 1 and 10; larger values are clamped to 10.
+max-attempts: 3
+
+blacklisted-commands:
+  - op
+  - lp
+```
+
+Retries occur only when dispatch cannot find a command or when its executor throws an unhandled exception. A command that executes and reports its own logical failure cannot be reliably detected by the plugin, so it is not retried. Retries are synchronous and can repeat side effects if an executor changes state before throwing. Blacklist entries are command roots, matched case-insensitively after ignoring a leading slash and namespace (for example, `minecraft:op` matches `op`). Blacklisted commands are rejected when creating/appending and skipped at use time, including on existing items. Restart the server after editing this configuration.
