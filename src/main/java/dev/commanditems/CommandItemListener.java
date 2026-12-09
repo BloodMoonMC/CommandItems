@@ -22,16 +22,19 @@ final class CommandItemListener implements Listener {
     private final CommandItemStorage storage;
     private final CommandItemSettings settings;
     private final CommandItemCooldowns cooldowns;
+    private final CommandItemLanguage language;
 
     CommandItemListener(
             JavaPlugin plugin,
             CommandItemStorage storage,
             CommandItemSettings settings,
-            CommandItemCooldowns cooldowns) {
+            CommandItemCooldowns cooldowns,
+            CommandItemLanguage language) {
         this.plugin = plugin;
         this.storage = storage;
         this.settings = settings;
         this.cooldowns = cooldowns;
+        this.language = language;
     }
 
     // Vanilla pre-cancels right-click-air interactions when it predicts no native item action.
@@ -62,13 +65,13 @@ final class CommandItemListener implements Listener {
 
         var player = event.getPlayer();
         if (!player.hasPermission(USE_PERMISSION)) {
-            player.sendMessage("You do not have permission to use command items.");
+            language.send(player, "no-use-permission");
             return;
         }
 
         var dataOptional = storage.read(usedItem);
         if (dataOptional.isEmpty()) {
-            player.sendMessage("This command item has invalid or unsupported data.");
+            language.send(player, "invalid-item-data-use");
             return;
         }
 
@@ -80,7 +83,7 @@ final class CommandItemListener implements Listener {
             long cooldownRemaining = cooldowns.tryStart(
                     player.getUniqueId(), itemCooldownId, data.cooldownSeconds());
             if (cooldownRemaining > 0) {
-                player.sendMessage("This command item is on cooldown for " + cooldownRemaining + " more second(s).");
+                language.send(player, "cooldown-active", "seconds", cooldownRemaining);
                 return;
             }
         }
@@ -142,10 +145,10 @@ final class CommandItemListener implements Listener {
         }
 
         if (deniedBlacklistedCommand) {
-            player.sendMessage("One or more commands on this item are blacklisted and were skipped.");
+            language.send(player, "blacklisted-skipped");
         }
         if (deniedConsoleCommand) {
-            player.sendMessage("One or more console commands were skipped because you lack permission.");
+            language.send(player, "console-permission-skipped");
         }
     }
 

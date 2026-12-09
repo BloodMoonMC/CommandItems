@@ -13,20 +13,20 @@ import org.bukkit.inventory.ItemStack;
 final class CommandItemCommands implements CommandExecutor, TabCompleter {
 
     private static final String EDIT_PERMISSION = "command.item.create";
-    private static final String PREFIX = "[CommandItems] ";
-
     private final CommandItemStorage storage;
     private final CommandItemSettings settings;
+    private final CommandItemLanguage language;
 
-    CommandItemCommands(CommandItemStorage storage, CommandItemSettings settings) {
+    CommandItemCommands(CommandItemStorage storage, CommandItemSettings settings, CommandItemLanguage language) {
         this.storage = storage;
         this.settings = settings;
+        this.language = language;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(EDIT_PERMISSION)) {
-            sender.sendMessage(PREFIX + "You do not have permission to edit command items.");
+            language.send(sender, "no-edit-permission");
             return true;
         }
         if (args.length == 0) {
@@ -53,38 +53,36 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length < 2) {
-            player.sendMessage(PREFIX + "Usage: /commanditems add <command...>");
+            language.send(player, "usage-add");
             return true;
         }
 
         ItemStack heldItem = player.getInventory().getItemInMainHand();
         if (heldItem.getType().isAir()) {
-            player.sendMessage(PREFIX + "You are not holding a valid item.");
+            language.send(player, "invalid-held-item");
             return true;
         }
 
         CommandItemStorage.StoredCommand parsed = parseCommand(String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
         if (parsed == null) {
-            player.sendMessage(PREFIX + "The command is empty or exceeds "
-                    + CommandItemStorage.MAX_COMMAND_LENGTH + " characters.");
+            language.send(player, "invalid-command-length", "max", CommandItemStorage.MAX_COMMAND_LENGTH);
             return true;
         }
         if (settings.isBlacklisted(parsed.command())) {
-            player.sendMessage(PREFIX + "That command is blacklisted in config.yml.");
+            language.send(player, "blacklisted-command");
             return true;
         }
 
         if (storage.isMarked(heldItem)) {
             if (!storage.append(heldItem, parsed)) {
-                player.sendMessage(PREFIX + "Could not add the command. The item may be invalid or already has the maximum of "
-                        + CommandItemStorage.MAX_COMMANDS + " commands.");
+                language.send(player, "add-command-failed", "max", CommandItemStorage.MAX_COMMANDS);
                 return true;
             }
             player.getInventory().setItemInMainHand(heldItem);
-            player.sendMessage(PREFIX + "Command added to the command item.");
+            language.send(player, "command-added");
         } else {
             player.getInventory().setItemInMainHand(storage.create(heldItem, parsed));
-            player.sendMessage(PREFIX + "The held item is now a command item.");
+            language.send(player, "item-became-command-item");
         }
         return true;
     }
@@ -95,22 +93,22 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length != 1) {
-            player.sendMessage(PREFIX + "Usage: /commanditems clear");
+            language.send(player, "usage-clear");
             return true;
         }
 
         ItemStack heldItem = player.getInventory().getItemInMainHand();
         if (heldItem.getType().isAir()) {
-            player.sendMessage(PREFIX + "You are not holding a valid item.");
+            language.send(player, "invalid-held-item");
             return true;
         }
         if (!storage.clear(heldItem)) {
-            player.sendMessage(PREFIX + "The item in your hand is not a command item.");
+            language.send(player, "not-command-item");
             return true;
         }
 
         player.getInventory().setItemInMainHand(heldItem);
-        player.sendMessage(PREFIX + "All commands were removed; the held item is no longer a command item.");
+        language.send(player, "clear-success");
         return true;
     }
 
@@ -120,23 +118,23 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length != 2 || !(args[1].equalsIgnoreCase("true") || args[1].equalsIgnoreCase("false"))) {
-            player.sendMessage(PREFIX + "Usage: /commanditems setconsumable <true|false>");
+            language.send(player, "usage-setconsumable");
             return true;
         }
 
         ItemStack heldItem = player.getInventory().getItemInMainHand();
         if (heldItem.getType().isAir() || !storage.isMarked(heldItem)) {
-            player.sendMessage(PREFIX + "The item in your hand is not a command item.");
+            language.send(player, "not-command-item");
             return true;
         }
 
         boolean consumable = Boolean.parseBoolean(args[1]);
         if (!storage.setConsumeOne(heldItem, consumable)) {
-            player.sendMessage(PREFIX + "The item in your hand is not a valid command item.");
+            language.send(player, "invalid-command-item-data");
             return true;
         }
         player.getInventory().setItemInMainHand(heldItem);
-        player.sendMessage(PREFIX + "Command item consumable: " + consumable + ".");
+        language.send(player, "setconsumable-success", "consumable", consumable);
         return true;
     }
 
@@ -146,7 +144,7 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length != 2) {
-            player.sendMessage(PREFIX + "Usage: /commanditems setcooldown <seconds>");
+            language.send(player, "usage-setcooldown");
             return true;
         }
 
@@ -154,29 +152,30 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         try {
             seconds = Long.parseLong(args[1]);
         } catch (NumberFormatException exception) {
-            player.sendMessage(PREFIX + "Cooldown must be a whole number of seconds.");
+            language.send(player, "cooldown-not-whole-number");
             return true;
         }
         if (seconds < 0 || seconds > CommandItemStorage.MAX_COOLDOWN_SECONDS) {
-            player.sendMessage(PREFIX + "Cooldown must be between 0 and "
-                    + CommandItemStorage.MAX_COOLDOWN_SECONDS + " seconds.");
+            language.send(player, "cooldown-out-of-range", "max", CommandItemStorage.MAX_COOLDOWN_SECONDS);
             return true;
         }
 
         ItemStack heldItem = player.getInventory().getItemInMainHand();
         if (heldItem.getType().isAir() || !storage.isMarked(heldItem)) {
-            player.sendMessage(PREFIX + "The item in your hand is not a command item.");
+            language.send(player, "not-command-item");
             return true;
         }
         if (!storage.setCooldownSeconds(heldItem, seconds)) {
-            player.sendMessage(PREFIX + "The item in your hand has invalid command-item data.");
+            language.send(player, "invalid-command-item-data");
             return true;
         }
 
         player.getInventory().setItemInMainHand(heldItem);
-        player.sendMessage(PREFIX + (seconds == 0
-                ? "Cooldown disabled for this command item."
-                : "Cooldown set to " + seconds + " second(s)."));
+        if (seconds == 0) {
+            language.send(player, "cooldown-disabled");
+        } else {
+            language.send(player, "cooldown-set", "seconds", seconds);
+        }
         return true;
     }
 
@@ -186,30 +185,33 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length != 1) {
-            player.sendMessage(PREFIX + "Usage: /commanditems stats");
+            language.send(player, "usage-stats");
             return true;
         }
 
         ItemStack heldItem = player.getInventory().getItemInMainHand();
         if (heldItem.getType().isAir() || !storage.isMarked(heldItem)) {
-            player.sendMessage(PREFIX + "The item in your hand is not a command item.");
+            language.send(player, "not-command-item");
             return true;
         }
         var dataOptional = storage.read(heldItem);
         if (dataOptional.isEmpty()) {
-            player.sendMessage(PREFIX + "The item in your hand has invalid command-item data.");
+            language.send(player, "invalid-command-item-data");
             return true;
         }
 
         CommandItemStorage.CommandItemData data = dataOptional.get();
-        player.sendMessage(PREFIX + "Command item: " + heldItem.getType().name().toLowerCase(Locale.ROOT));
-        player.sendMessage(PREFIX + "Consumable: " + data.consumeOne());
-        player.sendMessage(PREFIX + "Cooldown: " + data.cooldownSeconds() + " second(s)");
-        player.sendMessage(PREFIX + "Commands:");
+        language.send(player, "stats-item", "material", heldItem.getType().name().toLowerCase(Locale.ROOT));
+        language.send(player, "stats-consumable", "consumable", data.consumeOne());
+        language.send(player, "stats-cooldown", "seconds", data.cooldownSeconds());
+        language.send(player, "stats-commands-header");
         for (int index = 0; index < data.commands().size(); index++) {
             CommandItemStorage.StoredCommand stored = data.commands().get(index);
             String executor = stored.asConsole() ? "console" : "player";
-            player.sendMessage(PREFIX + (index + 1) + ". [" + executor + "] /" + stored.command());
+            language.send(player, "stats-command",
+                    "index", index + 1,
+                    "executor", executor,
+                    "command", stored.command());
         }
         return true;
     }
@@ -234,17 +236,17 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         if (sender instanceof Player player) {
             return player;
         }
-        sender.sendMessage(PREFIX + "This command can only be used by a player holding an item.");
+        language.send(sender, "player-only");
         return null;
     }
 
     private void sendUsage(CommandSender sender) {
-        sender.sendMessage(PREFIX + "Commands:");
-        sender.sendMessage(PREFIX + "/commanditems add <command...>");
-        sender.sendMessage(PREFIX + "/commanditems clear");
-        sender.sendMessage(PREFIX + "/commanditems setconsumable <true|false>");
-        sender.sendMessage(PREFIX + "/commanditems setcooldown <seconds>");
-        sender.sendMessage(PREFIX + "/commanditems stats");
+        language.send(sender, "help-header");
+        language.send(sender, "help-add");
+        language.send(sender, "help-clear");
+        language.send(sender, "help-setconsumable");
+        language.send(sender, "help-setcooldown");
+        language.send(sender, "help-stats");
     }
 
     @Override

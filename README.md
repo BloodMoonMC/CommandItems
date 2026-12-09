@@ -69,3 +69,9 @@ blacklisted-commands:
 ```
 
 Retries occur only when dispatch cannot find a command or when its executor throws an unhandled exception. A command that executes and reports its own logical failure cannot be reliably detected by the plugin, so it is not retried. Retries are synchronous and can repeat side effects if an executor changes state before throwing. Blacklist entries are command roots, matched case-insensitively after ignoring a leading slash and namespace (for example, `minecraft:op` matches `op`). Blacklisted commands are rejected when creating/appending and skipped at use time, including on existing items. Restart the server after editing this configuration.
+
+## Language messages
+
+All chat messages sent by the plugin can be customized in `/plugins/CommandItems/lang.yml`. The file is created with the current default wording on first startup. Missing keys fall back to the bundled default message. Restart the server after editing it.
+
+Message values can use `{placeholder}` tokens where applicable. Available dynamic tokens include `{max}`, `{seconds}`, `{consumable}`, `{material}`, `{index}`, `{executor}`, and `{command}`. The bundled `lang.yml` lists the supported tokens next to the messages that use them.
