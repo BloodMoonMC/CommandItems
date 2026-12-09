@@ -21,7 +21,8 @@ All editing commands require `command.item.create` and operate on your main-hand
 | `/commanditems add <command...>` | Turns the item in your main hand into a command item and adds the command. On an existing command item, appends the command to its sequence. Supports the `c:` prefix to run that command as console. |
 | `/commanditems clear` | Removes all command-item data from the held item. |
 | `/commanditems setconsumable <true|false>` | Enables or disables consuming exactly one item per use. Off by default. |
-| `/commanditems stats` | Shows whether the held item is consumable and lists its commands and execution modes. |
+| `/commanditems setcooldown <seconds>` | Sets a per-player cooldown in seconds for the held command item. Use `0` to disable it. |
+| `/commanditems stats` | Shows whether the held item is consumable, its cooldown, and lists its commands and execution modes. |
 
 Commands execute in insertion order. If one fails or a console command is skipped for lack of permission, subsequent commands are still considered. Recognized command items trigger on main-hand right-click only and suppress the held item's normal right-click action.
 
@@ -50,6 +51,8 @@ Placeholders are expanded for the player who used the item, including in command
 | `command.item.use.console` | Operators | Allow console commands from command items |
 
 Item-bound data travels with copies and transfers that preserve item metadata. A shop that strips or reconstructs custom item data may need to be configured to preserve it.
+
+Cooldowns are tracked in memory per player and per command-item identity. Copies of the same configured item share that identity, so using one copy starts the cooldown for the player's other copies too. Independently configured items receive different identities, even if their commands match. Cooldown state clears when the server restarts; the configured duration remains on the item. A cooldown is checked before consumption or command execution, so an item blocked by cooldown does neither.
 
 ## Configuration
 

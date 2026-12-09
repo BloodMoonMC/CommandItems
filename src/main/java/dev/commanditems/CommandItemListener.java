@@ -1,6 +1,7 @@
 package dev.commanditems;
 
 import java.util.logging.Level;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -20,11 +21,17 @@ final class CommandItemListener implements Listener {
     private final JavaPlugin plugin;
     private final CommandItemStorage storage;
     private final CommandItemSettings settings;
+    private final CommandItemCooldowns cooldowns;
 
-    CommandItemListener(JavaPlugin plugin, CommandItemStorage storage, CommandItemSettings settings) {
+    CommandItemListener(
+            JavaPlugin plugin,
+            CommandItemStorage storage,
+            CommandItemSettings settings,
+            CommandItemCooldowns cooldowns) {
         this.plugin = plugin;
         this.storage = storage;
         this.settings = settings;
+        this.cooldowns = cooldowns;
     }
 
     // Vanilla pre-cancels right-click-air interactions when it predicts no native item action.
@@ -66,6 +73,18 @@ final class CommandItemListener implements Listener {
         }
 
         CommandItemStorage.CommandItemData data = dataOptional.get();
+        if (data.cooldownSeconds() > 0) {
+            UUID itemCooldownId = storage.getOrCreateCooldownId(usedItem);
+            // Ensure an ID generated for older command items is persisted on the stack, and thus copied with it.
+            player.getInventory().setItemInMainHand(usedItem);
+            long cooldownRemaining = cooldowns.tryStart(
+                    player.getUniqueId(), itemCooldownId, data.cooldownSeconds());
+            if (cooldownRemaining > 0) {
+                player.sendMessage("This command item is on cooldown for " + cooldownRemaining + " more second(s).");
+                return;
+            }
+        }
+
         boolean canRunConsoleCommands = player.hasPermission(CONSOLE_PERMISSION);
         boolean deniedConsoleCommand = false;
         boolean deniedBlacklistedCommand = false;

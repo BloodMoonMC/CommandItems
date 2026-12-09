@@ -38,6 +38,7 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
             case "add" -> addCommand(sender, args);
             case "clear" -> clearCommands(sender, args);
             case "setconsumable" -> setConsumable(sender, args);
+            case "setcooldown" -> setCooldown(sender, args);
             case "stats" -> showStats(sender, args);
             default -> {
                 sendUsage(sender);
@@ -139,6 +140,46 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private boolean setCooldown(CommandSender sender, String[] args) {
+        Player player = requirePlayer(sender);
+        if (player == null) {
+            return true;
+        }
+        if (args.length != 2) {
+            player.sendMessage(PREFIX + "Usage: /commanditems setcooldown <seconds>");
+            return true;
+        }
+
+        long seconds;
+        try {
+            seconds = Long.parseLong(args[1]);
+        } catch (NumberFormatException exception) {
+            player.sendMessage(PREFIX + "Cooldown must be a whole number of seconds.");
+            return true;
+        }
+        if (seconds < 0 || seconds > CommandItemStorage.MAX_COOLDOWN_SECONDS) {
+            player.sendMessage(PREFIX + "Cooldown must be between 0 and "
+                    + CommandItemStorage.MAX_COOLDOWN_SECONDS + " seconds.");
+            return true;
+        }
+
+        ItemStack heldItem = player.getInventory().getItemInMainHand();
+        if (heldItem.getType().isAir() || !storage.isMarked(heldItem)) {
+            player.sendMessage(PREFIX + "The item in your hand is not a command item.");
+            return true;
+        }
+        if (!storage.setCooldownSeconds(heldItem, seconds)) {
+            player.sendMessage(PREFIX + "The item in your hand has invalid command-item data.");
+            return true;
+        }
+
+        player.getInventory().setItemInMainHand(heldItem);
+        player.sendMessage(PREFIX + (seconds == 0
+                ? "Cooldown disabled for this command item."
+                : "Cooldown set to " + seconds + " second(s)."));
+        return true;
+    }
+
     private boolean showStats(CommandSender sender, String[] args) {
         Player player = requirePlayer(sender);
         if (player == null) {
@@ -163,6 +204,7 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         CommandItemStorage.CommandItemData data = dataOptional.get();
         player.sendMessage(PREFIX + "Command item: " + heldItem.getType().name().toLowerCase(Locale.ROOT));
         player.sendMessage(PREFIX + "Consumable: " + data.consumeOne());
+        player.sendMessage(PREFIX + "Cooldown: " + data.cooldownSeconds() + " second(s)");
         player.sendMessage(PREFIX + "Commands:");
         for (int index = 0; index < data.commands().size(); index++) {
             CommandItemStorage.StoredCommand stored = data.commands().get(index);
@@ -201,6 +243,7 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         sender.sendMessage(PREFIX + "/commanditems add <command...>");
         sender.sendMessage(PREFIX + "/commanditems clear");
         sender.sendMessage(PREFIX + "/commanditems setconsumable <true|false>");
+        sender.sendMessage(PREFIX + "/commanditems setcooldown <seconds>");
         sender.sendMessage(PREFIX + "/commanditems stats");
     }
 
@@ -211,13 +254,19 @@ final class CommandItemCommands implements CommandExecutor, TabCompleter {
         }
         if (args.length == 1) {
             String prefix = args[0].toLowerCase(Locale.ROOT);
-            return List.of("add", "clear", "setconsumable", "stats").stream()
+            return List.of("add", "clear", "setconsumable", "setcooldown", "stats").stream()
                     .filter(value -> value.startsWith(prefix))
                     .toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("setconsumable")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             return List.of("true", "false").stream().filter(value -> value.startsWith(prefix)).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("setcooldown")) {
+            String prefix = args[1];
+            return List.of("0", "5", "10", "30", "60").stream()
+                    .filter(value -> value.startsWith(prefix))
+                    .toList();
         }
         return List.of();
     }

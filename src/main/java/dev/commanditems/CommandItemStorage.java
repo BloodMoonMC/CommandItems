@@ -3,6 +3,7 @@ package dev.commanditems;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -15,6 +16,7 @@ final class CommandItemStorage {
     static final int FORMAT_VERSION = 1;
     static final int MAX_COMMANDS = 64;
     static final int MAX_COMMAND_LENGTH = 2048;
+    static final long MAX_COOLDOWN_SECONDS = (Long.MAX_VALUE / 2) / 1_000_000_000L;
 
     private static final byte MARKER_VALUE = 1;
 
@@ -22,12 +24,16 @@ final class CommandItemStorage {
     private final NamespacedKey formatKey;
     private final NamespacedKey countKey;
     private final NamespacedKey consumeKey;
+    private final NamespacedKey cooldownSecondsKey;
+    private final NamespacedKey cooldownIdKey;
 
     CommandItemStorage(Plugin plugin) {
         this.markerKey = new NamespacedKey(plugin, "command_item");
         this.formatKey = new NamespacedKey(plugin, "data_version");
         this.countKey = new NamespacedKey(plugin, "command_count");
         this.consumeKey = new NamespacedKey(plugin, "consume_one");
+        this.cooldownSecondsKey = new NamespacedKey(plugin, "cooldown_seconds");
+        this.cooldownIdKey = new NamespacedKey(plugin, "cooldown_id");
     }
 
     boolean isMarked(ItemStack item) {
@@ -70,7 +76,12 @@ final class CommandItemStorage {
             return Optional.empty();
         }
 
-        return Optional.of(new CommandItemData(commands, consumeValue == 1));
+        long cooldownSeconds = view.getOrDefault(cooldownSecondsKey, PersistentDataType.LONG, 0L);
+        if (cooldownSeconds < 0 || cooldownSeconds > MAX_COOLDOWN_SECONDS) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new CommandItemData(commands, consumeValue == 1, cooldownSeconds));
     }
 
     ItemStack create(ItemStack item, StoredCommand firstCommand) {
@@ -79,6 +90,8 @@ final class CommandItemStorage {
             pdc.set(formatKey, PersistentDataType.INTEGER, FORMAT_VERSION);
             pdc.set(countKey, PersistentDataType.INTEGER, 1);
             pdc.set(consumeKey, PersistentDataType.BYTE, (byte) 0);
+            pdc.set(cooldownSecondsKey, PersistentDataType.LONG, 0L);
+            pdc.set(cooldownIdKey, PersistentDataType.STRING, UUID.randomUUID().toString());
             writeCommand(pdc, 0, firstCommand);
         });
         return item;
@@ -107,6 +120,39 @@ final class CommandItemStorage {
         return true;
     }
 
+    boolean setCooldownSeconds(ItemStack item, long seconds) {
+        if (seconds < 0 || seconds > MAX_COOLDOWN_SECONDS || read(item).isEmpty()) {
+            return false;
+        }
+
+        item.editPersistentDataContainer(pdc -> {
+            if (!pdc.has(consumeKey, PersistentDataType.BYTE)) {
+                pdc.set(consumeKey, PersistentDataType.BYTE, (byte) 0);
+            }
+            pdc.set(cooldownSecondsKey, PersistentDataType.LONG, seconds);
+            if (!pdc.has(cooldownIdKey, PersistentDataType.STRING)
+                    || !isUuid(pdc.get(cooldownIdKey, PersistentDataType.STRING))) {
+                pdc.set(cooldownIdKey, PersistentDataType.STRING, UUID.randomUUID().toString());
+            }
+        });
+        return true;
+    }
+
+    UUID getOrCreateCooldownId(ItemStack item) {
+        var pdcView = item.getPersistentDataContainer();
+        String existing = pdcView.has(cooldownIdKey, PersistentDataType.STRING)
+                ? pdcView.get(cooldownIdKey, PersistentDataType.STRING)
+                : null;
+        if (isUuid(existing)) {
+            return UUID.fromString(existing);
+        }
+
+        UUID generated = UUID.randomUUID();
+        item.editPersistentDataContainer(pdc ->
+                pdc.set(cooldownIdKey, PersistentDataType.STRING, generated.toString()));
+        return generated;
+    }
+
     boolean clear(ItemStack item) {
         if (!isMarked(item)) {
             return false;
@@ -119,6 +165,8 @@ final class CommandItemStorage {
                             || key.equals(formatKey)
                             || key.equals(countKey)
                             || key.equals(consumeKey)
+                            || key.equals(cooldownSecondsKey)
+                            || key.equals(cooldownIdKey)
                             || key.getKey().matches("command_[0-9]+")
                             || key.getKey().matches("console_[0-9]+"))
                     .toList();
@@ -140,9 +188,21 @@ final class CommandItemStorage {
         return new NamespacedKey(markerKey.getNamespace(), "console_" + index);
     }
 
+    private boolean isUuid(String value) {
+        if (value == null) {
+            return false;
+        }
+        try {
+            UUID.fromString(value);
+            return true;
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
+    }
+
     record StoredCommand(String command, boolean asConsole) {}
 
-    record CommandItemData(List<StoredCommand> commands, boolean consumeOne) {
+    record CommandItemData(List<StoredCommand> commands, boolean consumeOne, long cooldownSeconds) {
         CommandItemData {
             commands = List.copyOf(commands);
         }
